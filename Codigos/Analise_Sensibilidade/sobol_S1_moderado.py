@@ -8,9 +8,11 @@ from SALib.analyze import sobol as sobol_analyze
 import os
 import pandas as pd
 
-path = "/mnt/c/Users/mique/Documents/Modelagem-Fisiologica/Codigos/Analise_Sensibilidade/Resultados_corte_var/"
+path = "/home/mariamiquelito/Modelagem-Fisiologica/Codigos/Analise_Sensibilidade/Resultados_29_11_26/"
 
-os.makedirs(path, exist_ok=True)
+os.makedirs(path, exist_ok = True)
+
+LIMIAR_VAR = 1e-6
 
 def modelo(t, y, p):  
 
@@ -205,7 +207,6 @@ t_eval = np.linspace(t0, tf, n_time)
 # ============================================================
 
 # Número total de simulações
-n_runs = len(param_values) # tamanho da matriz gerada pelo sobol (número de amostras X número de parâmetros anlisados)
 
 # Matrizes para armazenar resultados
     ## Cada linha = uma simulação
@@ -223,7 +224,6 @@ Y_I = np.zeros((n_runs, n_time))
 for i, X in tqdm(enumerate(param_values), total = len(param_values), desc = "Simulações"):
     # Converte vetor de parâmetros em dicionário
     p = pars.copy()
-
     p.update(dict(zip(params_ajs, X)))    # sobrescreve só os 16 do Sobol
 
     y0_i = list(y0)
@@ -256,6 +256,39 @@ for i, X in tqdm(enumerate(param_values), total = len(param_values), desc = "Sim
     Y_I[i, :]   = sol.y[3]
 
 # ============================================================
+# VARIÂNCIA TEMPORAL E CRITÉRIO DE CORTE
+# ============================================================
+var_V = np.var(Y_V, axis = 0, ddof = 1)
+var_I = np.var(Y_I, axis = 0, ddof = 1)
+
+limiar_V = np.full(n_time, LIMIAR_VAR)
+limiar_I = np.full(n_time, LIMIAR_VAR)
+
+validos_V = var_V > LIMIAR_VAR
+validos_I = var_I > LIMIAR_VAR
+
+validos_V = np.zeros(n_time, dtype = bool)
+
+for t_idx in range(1, n_time):
+    if(var_V[t_idx] > LIMIAR_VAR):
+        validos_V[t_idx] = True
+    else:
+        break;
+
+validos_I = np.zeros(n_time, dtype = bool)
+for t_idx in range(1, n_time):
+    if(var_I[t_idx] > LIMIAR_VAR):
+        validos_I[t_idx] = True
+    else:
+        break;
+
+indices_validos_V = np.where(validos_V)[0]
+indices_validos_I = np.where(validos_I)[0]
+
+print(f"Passos válidos Viremia (limiar = {LIMIAR_VAR:.0e}): {len(indices_validos_V)} de {n_time - 1}")
+print(f"Passos válidos Infectadas (limiar = {LIMIAR_VAR:.0e}): {len(indices_validos_I)} de {n_time - 1}")
+
+# ============================================================
 # SALVAR SAÍDAS PARA DIAGNÓSTICO
 # ============================================================
 print("\nDIAGNÓSTICO DAS SAÍDAS")
@@ -276,83 +309,72 @@ param_names = problem["names"]
 
 # Matrizes dos índices de Sobol
 # Essas matrizes aqui vao armazenar os índices de sensibilidade e não os resultados da simulação
-S1_V = np.zeros((n_time, n_params))
-ST_V = np.zeros((n_time, n_params))
+# ============================================================
+# MATRIZES SOBOL
+# ============================================================
+param_names = problem["names"]
 
-S1_C = np.zeros((n_time, n_params))
-ST_C = np.zeros((n_time, n_params))
+S1_V = np.full((n_time, n_params), np.nan)
+ST_V = np.full((n_time, n_params), np.nan)
 
-S1_NK = np.zeros((n_time, n_params))
-ST_NK = np.zeros((n_time, n_params))
+S1_C = np.full((n_time, n_params), np.nan)
+ST_C = np.full((n_time, n_params), np.nan)
 
-S1_ApM = np.zeros((n_time, n_params))
-ST_ApM = np.zeros((n_time, n_params))
+S1_NK = np.full((n_time, n_params), np.nan)
+ST_NK = np.full((n_time, n_params), np.nan)
 
-S1_I = np.zeros((n_time, n_params))
-ST_I = np.zeros((n_time, n_params))
+S1_ApM = np.full((n_time, n_params), np.nan)
+ST_ApM = np.full((n_time, n_params), np.nan)
 
-# Matrizes dos intervalos de confiança
-S1_conf_V = np.zeros((n_time, n_params))
-ST_conf_V = np.zeros((n_time, n_params))
+S1_I = np.full((n_time, n_params), np.nan)
+ST_I = np.full((n_time, n_params), np.nan)
 
-S1_conf_C = np.zeros((n_time, n_params))
-ST_conf_C = np.zeros((n_time, n_params))
+S1_conf_V = np.full((n_time, n_params), np.nan)
+ST_conf_V = np.full((n_time, n_params), np.nan)
 
-S1_conf_NK = np.zeros((n_time, n_params))
-ST_conf_NK = np.zeros((n_time, n_params))
+S1_conf_C = np.full((n_time, n_params), np.nan)
+ST_conf_C = np.full((n_time, n_params), np.nan)
 
-S1_conf_ApM = np.zeros((n_time, n_params))
-ST_conf_ApM = np.zeros((n_time, n_params))
+S1_conf_NK = np.full((n_time, n_params), np.nan)
+ST_conf_NK = np.full((n_time, n_params), np.nan)
 
-S1_conf_I = np.zeros((n_time, n_params))
-ST_conf_I = np.zeros((n_time, n_params))
+S1_conf_ApM = np.full((n_time, n_params), np.nan)
+ST_conf_ApM = np.full((n_time, n_params), np.nan)
 
+S1_conf_I = np.full((n_time, n_params), np.nan)
+ST_conf_I = np.full((n_time, n_params), np.nan)
 
 # ============================================================
 # ANÁLISE DE SOBOL AO LONGO DO TEMPO
 # ============================================================
-
-limiar = 1e-6
-
-var_V = np.var(Y_V, axis=0)
-var_I = np.var(Y_I, axis=0)
-
-limiar_V = limiar * np.max(var_V[np.isfinite(var_V)])
-limiar_I = limiar * np.max(var_I[np.isfinite(var_I)])
-
-
-def primeira_var_baixa(variancias, limiar):
-    candidatos = np.where((~np.isfinite(variancias[1:])) |
-                          (variancias[1:] <= limiar))[0]
-    return int(candidatos[0] + 1) if candidatos.size else len(variancias)
-
-var_baixo_V = primeira_var_baixa(var_V, limiar_V)
-var_baixo_I = primeira_var_baixa(var_I, limiar_I)
-validos_V = np.arange(n_time) < var_baixo_V
-validos_I = np.arange(n_time) < var_baixo_I
-validos_V[0] = False
-validos_I[0] = False
-
-# Instantes descartados permanecem como NaN nos gráficos e CSVs
-for matriz in (S1_V, ST_V, S1_conf_V, ST_conf_V,
-               S1_I, ST_I, S1_conf_I, ST_conf_I):
-    matriz[:] = np.nan
-
-print(f"Viremia: {np.count_nonzero(validos_V)} instantes válidos de {n_time-1}")
-print(f"Infectadas: {np.count_nonzero(validos_I)} instantes válidos de {n_time-1}")
 print("\nCalculando Sobol temporal...")
 
-for t_idx in tqdm(range(1, n_time), desc="Calc. Sobol"):
+for t_idx in tqdm(indices_validos_V, desc="Calc. Sobol Viremia"):
 
-    if validos_V[t_idx]:
-        Si_V = sobol_analyze.analyze(
-            problem, Y_V[:, t_idx],
-            calc_second_order=False, print_to_console=False
-        )
-        S1_V[t_idx, :] = Si_V["S1"]
-        ST_V[t_idx, :] = Si_V["ST"]
-        S1_conf_V[t_idx, :] = Si_V["S1_conf"]
-        ST_conf_V[t_idx, :] = Si_V["ST_conf"]
+    Si_V = sobol_analyze.analyze(
+        problem, 
+        Y_V[:, t_idx],
+        calc_second_order=False, 
+        print_to_console=False
+    )
+    S1_V[t_idx, :] = Si_V["S1"]
+    ST_V[t_idx, :] = Si_V["ST"]
+    S1_conf_V[t_idx, :] = Si_V["S1_conf"]
+    ST_conf_V[t_idx, :] = Si_V["ST_conf"]
+
+for t_idx in tqdm(indices_validos_I, desc="Calc. Sobol Infectadas"):
+    Si_I = sobol_analyze.analyze(
+        problem, 
+        Y_I[:, t_idx],
+        calc_second_order=False, print_to_console=False
+    )
+    S1_I[t_idx, :] = Si_I["S1"]
+    ST_I[t_idx, :] = Si_I["ST"]
+    S1_conf_I[t_idx, :] = Si_I["S1_conf"]
+    ST_conf_I[t_idx, :] = Si_I["ST_conf"]
+
+
+for t_idx in tqdm(range(1, n_time), desc="Calc. Sobol C, NK, ApM"):
 
     Si_C = sobol_analyze.analyze(
         problem,
@@ -391,15 +413,6 @@ for t_idx in tqdm(range(1, n_time), desc="Calc. Sobol"):
     S1_conf_ApM[t_idx, :] = Si_ApM["S1_conf"]
     ST_conf_ApM[t_idx, :] = Si_ApM["ST_conf"]
 
-    if validos_I[t_idx]:
-        Si_I = sobol_analyze.analyze(
-            problem, Y_I[:, t_idx],
-            calc_second_order=False, print_to_console=False
-        )
-        S1_I[t_idx, :] = Si_I["S1"]
-        ST_I[t_idx, :] = Si_I["ST"]
-        S1_conf_I[t_idx, :] = Si_I["S1_conf"]
-        ST_conf_I[t_idx, :] = Si_I["ST_conf"]
 
 # ============================================================
 # FUNÇÃO PARA PLOTAR ÍNDICES DE SOBOL + Intervalo de Confiança
@@ -456,7 +469,7 @@ plot_sobol_top_with_ci(
     t_eval,
     ST_V,
     ST_conf_V,
-    "ST_Viremia_2e10_ln",
+    "ST_Viremia_2e15_sem_log",
     "ST",
     param_names,
     top_V
@@ -466,7 +479,7 @@ plot_sobol_top_with_ci(
     t_eval,
     S1_V,
     S1_conf_V,
-    "S1_Viremia_2e10_ln",
+    "S1_Viremia_2e15_sem_log",
     "S1",
     param_names,
     top_V
@@ -478,13 +491,13 @@ top_C = np.argsort(score_C)[-n_top:][::-1]
 
 plot_sobol_top_with_ci(
     t_eval, ST_C, ST_conf_C,
-    "ST_Citocinas_2e10_ln",
+    "ST_Citocinas_2e15_sem_log",
     "ST", param_names, top_C
 )
 
 plot_sobol_top_with_ci(
     t_eval, S1_C, S1_conf_C,
-    "S1_Citocinas_2e10_ln",
+    "S1_Citocinas_2e15_sem_log",
     "S1", param_names, top_C
 )
 
@@ -494,13 +507,13 @@ top_NK = np.argsort(score_NK)[-n_top:][::-1]
 
 plot_sobol_top_with_ci(
     t_eval, ST_NK, ST_conf_NK,
-    "ST_Natural_Killers_2e10_ln",
+    "ST_Natural_Killers_2e15_sem_log",
     "ST", param_names, top_NK
 )
 
 plot_sobol_top_with_ci(
     t_eval, S1_NK, S1_conf_NK,
-    "S1_Natural_Killers_2e10_ln",
+    "S1_Natural_Killers_2e15_sem_log",
     "S1", param_names, top_NK
 )
 
@@ -510,13 +523,13 @@ top_ApM = np.argsort(score_ApM)[-n_top:][::-1]
 
 plot_sobol_top_with_ci(
     t_eval, ST_ApM, ST_conf_ApM,
-    "ST_ApM_2e10_ln",
+    "ST_ApM_2e15_sem_log",
     "ST", param_names, top_ApM
 )
 
 plot_sobol_top_with_ci(
     t_eval, S1_ApM, S1_conf_ApM,
-    "S1_ApM_2e10_ln",
+    "S1_ApM_2e15_sem_log",
     "S1", param_names, top_ApM
 )
 
@@ -527,13 +540,13 @@ top_I = top_I[np.isfinite(score_I[top_I])]
 
 plot_sobol_top_with_ci(
     t_eval, ST_I, ST_conf_I,
-    "ST_Infectadas_2e10_ln",
+    "ST_Infectadas_2e15_sem_log",
     "ST", param_names, top_I
 )
 
 plot_sobol_top_with_ci(
     t_eval, S1_I, S1_conf_I,
-    "S1_Infectadas_2e10_ln",
+    "S1_Infectadas_2e15_sem_log",
     "S1", param_names, top_I
 )
 
@@ -587,41 +600,53 @@ pd.DataFrame({
 # ============================================================
 # RESULTADOS NUMÉRICOS E RANKING
 # ============================================================
+todos_passos = np.arange(1, n_time)
+
 indices_por_saida = {
-    "Viremia": (S1_V, ST_V, S1_conf_V, ST_conf_V),
-    "Citocinas": (S1_C, ST_C, S1_conf_C, ST_conf_C),
-    "NK": (S1_NK, ST_NK, S1_conf_NK, ST_conf_NK),
-    "ApM": (S1_ApM, ST_ApM, S1_conf_ApM, ST_conf_ApM),
-    "Infectadas": (S1_I, ST_I, S1_conf_I, ST_conf_I),
+    "Viremia": (S1_V, ST_V, S1_conf_V, ST_conf_V, indices_validos_V),
+    "Citocinas": (S1_C, ST_C, S1_conf_C, ST_conf_C, todos_passos),
+    "NK": (S1_NK, ST_NK, S1_conf_NK, ST_conf_NK, todos_passos),
+    "ApM": (S1_ApM, ST_ApM, S1_conf_ApM, ST_conf_ApM, todos_passos),
+    "Infectadas": (S1_I, ST_I, S1_conf_I, ST_conf_I, indices_validos_I),
 }
 
 resultados = []
 rankings = []
-for saida, (s1, st, s1_ci, st_ci) in indices_por_saida.items():
-    for j in range(1, n_time):
+for saida, (s1, st, s1_ci, st_ci, idx_val) in indices_por_saida.items():
+    for j in idx_val:
         for k, parametro in enumerate(param_names):
             resultados.append({
-                "variavel": saida, "tempo_dias": t_eval[j],
-                "parametro": parametro, "S1": s1[j, k],
-                "S1_conf": s1_ci[j, k], "ST": st[j, k],
+                "variavel": saida,
+                "tempo_dias": t_eval[j],
+                "parametro": parametro,
+                "S1": s1[j, k],
+                "S1_conf": s1_ci[j, k],
+                "ST": st[j, k],
                 "ST_conf": st_ci[j, k],
             })
+
     for tipo, matriz, ci in [("S1", s1, s1_ci), ("ST", st, st_ci)]:
         for k, parametro in enumerate(param_names):
-            curva = matriz[1:, k]
+            curva = matriz[idx_val, k] if len(idx_val) > 0 else np.array([])
             validos = np.isfinite(curva)
             if np.any(validos):
-                jmax = int(np.nanargmax(curva)) + 1
+                pos_rel = int(np.nanargmax(curva))
+                jmax = int(idx_val[pos_rel])
                 maximo = float(matriz[jmax, k])
                 media = float(np.nanmean(curva))
                 conf_max = float(ci[jmax, k])
                 tempo_max = float(t_eval[jmax])
             else:
                 maximo = media = conf_max = tempo_max = np.nan
+
             rankings.append({
-                "variavel": saida, "indice": tipo, "parametro": parametro,
-                "maximo_temporal": maximo, "tempo_do_maximo_dias": tempo_max,
-                "conf_no_maximo": conf_max, "media_temporal": media,
+                "variavel": saida,
+                "indice": tipo,
+                "parametro": parametro,
+                "maximo_temporal": maximo,
+                "tempo_do_maximo_dias": tempo_max,
+                "conf_no_maximo": conf_max,
+                "media_temporal": media,
             })
 
 pd.DataFrame(resultados).to_csv(
