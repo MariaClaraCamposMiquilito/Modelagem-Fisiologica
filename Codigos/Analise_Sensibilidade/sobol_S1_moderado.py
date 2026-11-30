@@ -7,11 +7,11 @@ from scipy.integrate import solve_ivp
 from SALib.sample import sobol as sobol_sample
 from SALib.analyze import sobol as sobol_analyze
 
-path = "/home/mariamiquelito/Modelagem-Fisiologica/Codigos/Analise_Sensibilidade/Resultados_29_11_26/"
+path = "/home/mariamiquelito/Modelagem-Fisiologica/Codigos/Analise_Sensibilidade/Resultados_cortes_certos/"
 os.makedirs(path, exist_ok=True)
 
-LIMIAR_VAR = 1e-6
-
+LIMIAR_VAR_V = 0.2    # corta a partir de 29.45 dias
+LIMIAR_VAR_I = 1e-4   # corta depois de 17.67 dias 
 
 def modelo(t, y, p):
     V, Ap, ApM, I, ThN, ThE, TkN, TkE, B, Ps, Pl, Bm, IgM, IgG, C, NK = y
@@ -247,19 +247,19 @@ for i, X in tqdm(enumerate(param_values), total=len(param_values), desc="Simula�
 var_V = np.var(Y_V, axis=0, ddof=1)
 var_I = np.var(Y_I, axis=0, ddof=1)
 
-limiar_V = np.full(n_time, LIMIAR_VAR)
-limiar_I = np.full(n_time, LIMIAR_VAR)
+limiar_V = np.full(n_time, LIMIAR_VAR_V)
+limiar_I = np.full(n_time, LIMIAR_VAR_I)
 
 validos_V = np.zeros(n_time, dtype=bool)
 for t_idx in range(1, n_time):
-    if var_V[t_idx] > LIMIAR_VAR:
+    if var_V[t_idx] > LIMIAR_VAR_V:
         validos_V[t_idx] = True
     else:
         break
 
 validos_I = np.zeros(n_time, dtype=bool)
 for t_idx in range(1, n_time):
-    if var_I[t_idx] > LIMIAR_VAR:
+    if var_I[t_idx] > LIMIAR_VAR_I:
         validos_I[t_idx] = True
     else:
         break
@@ -267,9 +267,8 @@ for t_idx in range(1, n_time):
 indices_validos_V = np.where(validos_V)[0]
 indices_validos_I = np.where(validos_I)[0]
 
-print(f"Passos válidos Viremia (limiar = {LIMIAR_VAR:.0e}): {len(indices_validos_V)} de {n_time - 1}")
-print(f"Passos válidos Infectadas (limiar = {LIMIAR_VAR:.0e}): {len(indices_validos_I)} de {n_time - 1}")
-
+print(f"Passos válidos Viremia (limiar = {LIMIAR_VAR_V:.0e}): {len(indices_validos_V)} de {n_time - 1}")
+print(f"Passos válidos Infectadas (limiar = {LIMIAR_VAR_I:.0e}): {len(indices_validos_I)} de {n_time - 1}")
 # ============================================================
 # SALVAR SAÍDAS PARA DIAGNÓSTICO
 # ============================================================
@@ -423,36 +422,36 @@ score_V = np.array([np.nanmax(ST_V[:, k]) if np.any(np.isfinite(ST_V[:, k])) els
 top_V = np.argsort(score_V)[::-1][:n_top]
 top_V = top_V[np.isfinite(score_V[top_V])]
 
-plot_sobol_top_with_ci(t_eval, ST_V, ST_conf_V, "ST_Viremia_2e10_ln", "ST", param_names, top_V)
-plot_sobol_top_with_ci(t_eval, S1_V, S1_conf_V, "S1_Viremia_2e10_ln", "S1", param_names, top_V)
+plot_sobol_top_with_ci(t_eval, ST_V, ST_conf_V, "ST_Viremia_2e15", "ST", param_names, top_V)
+plot_sobol_top_with_ci(t_eval, S1_V, S1_conf_V, "S1_Viremia_2e15", "S1", param_names, top_V)
 
 score_C = np.array([np.nanmax(ST_C[:, k]) if np.any(np.isfinite(ST_C[:, k])) else -np.inf for k in range(n_params)])
 top_C = np.argsort(score_C)[::-1][:n_top]
 top_C = top_C[np.isfinite(score_C[top_C])]
 
-plot_sobol_top_with_ci(t_eval, ST_C, ST_conf_C, "ST_Citocinas_2e10_ln", "ST", param_names, top_C)
-plot_sobol_top_with_ci(t_eval, S1_C, S1_conf_C, "S1_Citocinas_2e10_ln", "S1", param_names, top_C)
+plot_sobol_top_with_ci(t_eval, ST_C, ST_conf_C, "ST_Citocinas_2e15", "ST", param_names, top_C)
+plot_sobol_top_with_ci(t_eval, S1_C, S1_conf_C, "S1_Citocinas_2e15", "S1", param_names, top_C)
 
 score_NK = np.array([np.nanmax(ST_NK[:, k]) if np.any(np.isfinite(ST_NK[:, k])) else -np.inf for k in range(n_params)])
 top_NK = np.argsort(score_NK)[::-1][:n_top]
 top_NK = top_NK[np.isfinite(score_NK[top_NK])]
 
-plot_sobol_top_with_ci(t_eval, ST_NK, ST_conf_NK, "ST_Natural_Killers_2e10_ln", "ST", param_names, top_NK)
-plot_sobol_top_with_ci(t_eval, S1_NK, S1_conf_NK, "S1_Natural_Killers_2e10_ln", "S1", param_names, top_NK)
+plot_sobol_top_with_ci(t_eval, ST_NK, ST_conf_NK, "ST_Natural_Killers_2e15", "ST", param_names, top_NK)
+plot_sobol_top_with_ci(t_eval, S1_NK, S1_conf_NK, "S1_Natural_Killers_2e15", "S1", param_names, top_NK)
 
 score_ApM = np.array([np.nanmax(ST_ApM[:, k]) if np.any(np.isfinite(ST_ApM[:, k])) else -np.inf for k in range(n_params)])
 top_ApM = np.argsort(score_ApM)[::-1][:n_top]
 top_ApM = top_ApM[np.isfinite(score_ApM[top_ApM])]
 
-plot_sobol_top_with_ci(t_eval, ST_ApM, ST_conf_ApM, "ST_ApM_2e10_ln", "ST", param_names, top_ApM)
-plot_sobol_top_with_ci(t_eval, S1_ApM, S1_conf_ApM, "S1_ApM_2e10_ln", "S1", param_names, top_ApM)
+plot_sobol_top_with_ci(t_eval, ST_ApM, ST_conf_ApM, "ST_ApM_2e15", "ST", param_names, top_ApM)
+plot_sobol_top_with_ci(t_eval, S1_ApM, S1_conf_ApM, "S1_ApM_2e15", "S1", param_names, top_ApM)
 
 score_I = np.array([np.nanmax(ST_I[:, k]) if np.any(np.isfinite(ST_I[:, k])) else -np.inf for k in range(n_params)])
 top_I = np.argsort(score_I)[::-1][:n_top]
 top_I = top_I[np.isfinite(score_I[top_I])]
 
-plot_sobol_top_with_ci(t_eval, ST_I, ST_conf_I, "ST_Infectadas_2e10_ln", "ST", param_names, top_I)
-plot_sobol_top_with_ci(t_eval, S1_I, S1_conf_I, "S1_Infectadas_2e10_ln", "S1", param_names, top_I)
+plot_sobol_top_with_ci(t_eval, ST_I, ST_conf_I, "ST_Infectadas_2e15", "ST", param_names, top_I)
+plot_sobol_top_with_ci(t_eval, S1_I, S1_conf_I, "S1_Infectadas_2e15", "S1", param_names, top_I)
 
 print("\nRanking Viremia - ST:")
 for idx in top_V:
